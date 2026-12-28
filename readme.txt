@@ -21,9 +21,9 @@ Deskripsi dataset:
 -- Dataset-2: 356 MB
 -- Dataset-3: 472 MB
 - Atribut: 3 (Token, Prompt, Hasil Prompt)
--- Token: int
--- Prompt: str
--- Hasil Prompt: str
+-- Token: tipe: int, deskripsi: ____
+-- Prompt: tipe: str, deskripsi: ____
+-- Hasil Prompt: tipe: str, deskripsi: ____
 - Kualitas data:
 -- Missing values: text_token_length 0, prompt 0, text 0
 -- Duplikat values: prompt: 2599, text: 0
@@ -40,3 +40,4 @@ Struktur Folder Penelitian
 Pipeline Penelitian:
 - Download Dataset
 - Simple eda
+- Upload dataset ke Google Drive
