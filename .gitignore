@@ -1,0 +1,3 @@
+# Ignore semua isi folder dataset/, kecuali .gitkeep agar foldernya tetap ter-push ke GitHub
+dataset/*
+!dataset/.gitkeep
