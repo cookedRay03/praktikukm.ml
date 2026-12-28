@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EduDomain AI — Klasifikasi Domain Akademik</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-badge">AI</div>
+        <div>
+          <h1>EduDomain AI</h1>
+          <p class="subtitle">Klasifikasi Domain Akademik Materi Pembelajaran · BiLSTM-Attention &amp; DistilBERT + XAI</p>
+        </div>
+      </div>
+      <div id="model-status-pills" class="status-pills">
+        <span class="pill pill-muted">Memeriksa model...</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Navigasi Tab -->
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="predict-tab" role="tab">Prediksi &amp; XAI (LIME)</button>
+      <button class="tab-btn" data-tab="eval-tab" role="tab">Hasil Evaluasi &amp; Dataset</button>
+    </nav>
+
+    <!-- Banner info jika model belum diunduh -->
+    <div id="missing-model-banner" class="alert alert-warning hidden"></div>
+
+    <!-- TAB 1: Prediksi & XAI -->
+    <section id="predict-tab" class="tab-panel active">
+      <div class="grid-main">
+        <!-- Panel Input -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Masukkan Teks Materi</h2>
+            <label class="file-upload-btn" title="Upload file .txt">
+              <input type="file" id="txt-file-input" accept=".txt" hidden />
+              Upload .txt
+            </label>
+          </div>
+          <p class="hint">Tempel paragraf buku teks, artikel, atau catatan belajar <strong>berbahasa Inggris</strong> (sesuai bahasa dataset).</p>
+
+          <textarea
+            id="text-input"
+            rows="8"
+            placeholder="Contoh: A binary search tree is a fundamental data structure where each node stores a key..."
+          ></textarea>
+
+          <div class="input-meta">
+            <span id="word-counter">0 kata</span>
+            <button type="button" id="clear-btn" class="link-btn">Bersihkan</button>
+          </div>
+
+          <div class="presets-block">
+            <div class="presets-label">Contoh Cepat (6 Domain Akademik):</div>
+            <div class="presets-grid">
+              {% for p in presets %}
+              <button
+                type="button"
+                class="preset-chip"
+                data-text="{{ p.text | e }}"
+                title="{{ p.label }}"
+              >
+                {{ p.title }}
+              </button>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="controls-row">
+            <div class="select-wrap">
+              <label for="model-select">Mode Model</label>
+              <select id="model-select">
+                <option value="compare">Compare All (Side-by-Side)</option>
+                <option value="ensemble">Soft-Voting Ensemble</option>
+                <option value="distilbert">DistilBERT</option>
+                <option value="bilstm">BiLSTM-Attention</option>
+              </select>
+            </div>
+            <button type="button" id="predict-btn" class="btn btn-primary">
+              Prediksi Domain
+            </button>
+            <button type="button" id="explain-btn" class="btn btn-secondary">
+              Jelaskan (LIME)
+            </button>
+          </div>
+
+          <div id="predict-error" class="alert alert-error hidden"></div>
+        </div>
+
+        <!-- Panel Hasil Prediksi -->
+        <div class="card">
+          <div class="card-header">
+            <h2>Hasil Prediksi</h2>
+            <span id="result-meta" class="muted-small"></span>
+          </div>
+
+          <div id="predict-placeholder" class="empty-state">
+            <div class="empty-icon">📊</div>
+            <p>Pilih salah satu contoh cepat atau tempel teks materi di sebelah kiri, lalu klik <strong>Prediksi Domain</strong>.</p>
+          </div>
+
+          <div id="predict-loading" class="loading-state hidden">
+            <div class="spinner"></div>
+            <p>Menjalankan inferensi model...</p>
+          </div>
+
+          <div id="results-container" class="results-grid hidden"></div>
+        </div>
+      </div>
+
+      <!-- Panel XAI LIME -->
+      <div id="xai-card" class="card mt-20 hidden">
+        <div class="card-header">
+          <div>
+            <h2>Explainable AI — Sorotan Kata (LIME)</h2>
+            <p id="xai-subtitle" class="hint mb-0"></p>
+          </div>
+          <div class="xai-legend">
+            <span class="legend-item"><span class="swatch pos"></span> Mendukung prediksi</span>
+            <span class="legend-item"><span class="swatch neg"></span> Menentang prediksi</span>
+          </div>
+        </div>
+
+        <div id="xai-loading" class="loading-state hidden">
+          <div class="spinner"></div>
+          <p>Menghitung kontribusi kata dengan LIME (120 perturbasi)...</p>
+        </div>
+
+        <div id="xai-error" class="alert alert-error hidden"></div>
+
+        <div id="xai-content" class="xai-layout hidden">
+          <div>
+            <h3>Teks dengan Sorotan Kontribusi Kata</h3>
+            <div id="xai-highlighted-text" class="highlighted-passage"></div>
+          </div>
+          <div>
+            <h3>Top Kata Berpengaruh</h3>
+            <div id="xai-bars" class="xai-bars"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: Evaluasi & Dataset -->
+    <section id="eval-tab" class="tab-panel">
+      <div class="stats-strip" id="dataset-stats-strip"></div>
+
+      <div class="card mt-20">
+        <h2>Tabel Perbandingan Performa Model (Test Set)</h2>
+        <div id="comparison-table-wrap" class="table-wrap">
+          <p class="hint">Belum ada file <code>Outputs/eval/comparison.json</code>. Jalankan notebook <code>03_eval_and_xai.ipynb</code> di Colab T4 lalu download folder <code>Outputs/</code>.</p>
+        </div>
+      </div>
+
+      <div class="card mt-20">
+        <h2>Visualisasi Evaluasi Model</h2>
+        <div id="eval-charts-grid" class="charts-grid"></div>
+      </div>
+
+      <div class="card mt-20">
+        <h2>Visualisasi EDA &amp; Split Dataset</h2>
+        <div id="eda-charts-grid" class="charts-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      Ujian Akhir Praktikum Machine Learning (UMM v2.2) · Dataset:
+      <a href="https://huggingface.co/datasets/ajibawa-2023/Education-High-School-Students" target="_blank" rel="noopener">
+        ajibawa-2023/Education-High-School-Students
+      </a>
+      (Apache-2.0, 75.000 baris bersih, Stratified Group Split)
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
