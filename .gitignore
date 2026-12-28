@@ -1,3 +1,5 @@
-# Ignore semua isi folder dataset/, kecuali .gitkeep agar foldernya tetap ter-push ke GitHub
-dataset/*
-!dataset/.gitkeep
+# Ignore semua isi folder dataset/raw/ dan dataset/preprocessed/, kecuali .gitkeep agar foldernya tetap ter-push ke GitHub
+dataset/raw/*
+!dataset/raw/.gitkeep
+dataset/preprocessed/*
+!dataset/preprocessed/.gitkeep
